@@ -1,0 +1,80 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function userDoc(uid) {
+      return get(/databases/$(database)/documents/users/$(uid)).data;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && userDoc(request.auth.uid).isAdmin == true;
+    }
+
+    function isActive() {
+      return isSignedIn() && userDoc(request.auth.uid).active == true;
+    }
+
+    function isManager() {
+      return isSignedIn() && userDoc(request.auth.uid).isManager == true;
+    }
+
+    function isITManager() {
+      return isSignedIn() && userDoc(request.auth.uid).isITManager == true;
+    }
+
+    // ---- Usuários ----
+    // Cada usuário lê o próprio perfil; admin lê e gerencia todos.
+    // A CRIAÇÃO de contas deve ocorrer pelo app (tela de Admin > Usuários),
+    // que usa uma instância secundária do Firebase Auth para não derrubar
+    // a sessão do administrador (ver src/services/userService.ts).
+    match /users/{userId} {
+      allow read: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow create, update, delete: if isAdmin();
+    }
+
+    // ---- Categorias ----
+    match /categories/{categoryId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isAdmin();
+    }
+
+    // ---- Requisições ----
+    match /requisitions/{requisitionId} {
+      allow read: if isSignedIn() && (
+        resource.data.requesterId == request.auth.uid ||
+        isAdmin() ||
+        (isManager() && userDoc(request.auth.uid).area == resource.data.area) ||
+        (isITManager() && resource.data.requiresITApproval == true)
+      );
+
+      allow create: if isSignedIn() && isActive() &&
+        request.resource.data.requesterId == request.auth.uid &&
+        request.resource.data.status == 'pending';
+
+      allow update: if isSignedIn() && (
+        // solicitante cancela enquanto pendente
+        (resource.data.requesterId == request.auth.uid &&
+         resource.data.status == 'pending' &&
+         request.resource.data.status == 'cancelled') ||
+        // gestor de área ou gestor de TI aprova/reprova
+        (resource.data.status == 'pending' &&
+         (request.resource.data.status == 'approved' || request.resource.data.status == 'rejected') &&
+         request.resource.data.approverId == request.auth.uid &&
+         (
+           (resource.data.requiresITApproval == true && isITManager()) ||
+           (resource.data.requiresITApproval == false && isManager() &&
+            userDoc(request.auth.uid).area == resource.data.area)
+         )
+        ) ||
+        isAdmin()
+      );
+
+      allow delete: if isAdmin();
+    }
+  }
+}

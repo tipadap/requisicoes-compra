@@ -1,0 +1,27 @@
+{
+  "expo": {
+    "name": "Requisições de Compra",
+    "slug": "requisicoes-compra-app",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "backgroundColor": "#0B3D91"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.suaempresa.requisicoescompra"
+    },
+    "android": {
+      "package": "com.suaempresa.requisicoescompra",
+      "adaptiveIcon": {
+        "backgroundColor": "#0B3D91"
+      }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "5f608866-1274-4214-a665-eef3619c2d07"
+      }
+    }
+  }
+}
